@@ -351,6 +351,12 @@ function displayGeneInfo(geneInfo) {
     geneInfoContainer.append("p")
         .attr("class", "gene-info-content")
         .text(`# of W: ${geneInfo.numberOfW}`);
+    for (const trp of geneInfo.mutations ?? []){
+        bestMutation = findBestMutation(trp.scores)
+        geneInfoContainer.append('p')
+        .attr("class", "gene-info-content")
+        .text(`W${trp.position}${bestMutation.aa} ${bestMutation.score}`);
+    }
     geneInfoContainer.append("p")
         .attr("class", "gene-info-content")
         .text(`Average copies per cell: ${Number(geneInfo.proteomics) === 0 && geneInfo.proteomics !== "" ? "Not in the found in JCVI proteome" : geneInfo.proteomics}`);
@@ -741,7 +747,13 @@ function addSubstitutionData(geneData, sequenceData, mutationData){
         }else{(gene.mutations = hits);}
     }
 }
-
+function findBestMutation(scores){
+    for ([aaKey, aa] of Object.entries(scores)){
+      if(aa.composite_rank === 1){
+        return {'score':aa.composite_score,'aa':aaKey}
+      }  
+    }
+}
 // ///-----------TESTING CENTER---------////////
 // // import models in console
 // const geneData = await d3.csv('geneData.csv')
