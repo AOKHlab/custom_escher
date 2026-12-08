@@ -161,6 +161,14 @@
   background: #fff;
 }
 
+.genome-map:fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #fff;
+}
+
 .histogram {
   position: fixed;
   bottom: 0.5rem;

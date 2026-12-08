@@ -38,14 +38,34 @@ Promise.all([d3.csv('categories.csv'), d3.csv("geneData.csv"), d3.csv('geneCateg
             operator: d3.select("#operator").property("value"),
             target: d3.select("#target").property("value")
         }
+        console.log(filter.property)
+        if (filter.property === "coordinates"){
+            const coordinates = filter.target.split('..')
+            const start = coordinates[0]
+            const end = coordinates [1]
+            const start_f = {
+                property: 'start',
+                operator: '>=',
+                target: start
+            }
+            const end_f = {
+                property: 'end',
+                operator: '<=',
+                target: end
+            }
+            filterBy.push(start_f)
+            filterBy.push(end_f)
+        }else{
         filterBy.push(filter)
+    }
         const legendContainer = d3.select('#legend-head')
         legendContainer.append('p')
             .attr("class", "legend-subtitle")
             .attr('id', i)
             .style("font-weight", "bold")
             .on("click", (d) => {
-                filterBy.splice(Number(d.target.id), 1)
+                const filterIndex = filterBy.indexOf(filter)
+                filterBy.splice(filterIndex, 1)
                 d.target.remove();
             })
             .text(`(${filter.property} ${filter.operator} ${filter.target})`);
@@ -350,7 +370,7 @@ function displayGeneInfo(geneInfo) {
         .text(`Annotation: ${geneInfo.annotation}`);
     geneInfoContainer.append("p")
         .attr("class", "gene-info-content")
-        .text(`# of W: ${geneInfo.numberOfW}`);
+        .text(`# of W: ${geneInfo.numberOfW} - ∑ Mutation scores: ${geneInfo.score}`);
     for (const trp of geneInfo.mutations ?? []){
         bestMutation = findBestMutation(trp.scores)
         geneInfoContainer.append('p')
@@ -387,6 +407,11 @@ function createGenomeMap(segments) {
         .append('svg')
         .attr('class', 'genome-map')
         .attr('viewBox', '-100 -100 200 200');
+    genomeMap.on("dblclick", () => {
+        focusOnGenome().catch(error => {
+            console.error("Unable to fullscreen the genome map.", error);
+        });
+    });
     const genomeViewport = genomeMap.append('g')
         .attr('class', 'genome-viewport');
     const genomeContent = genomeViewport.append('g')
@@ -529,7 +554,7 @@ function ticks(step) {
 }
 //                  ###Input handeling###
 function listOptions() {
-    const options = ['length', 'proteomics', 'numberOfW']
+    const options = ['length', 'proteomics', 'numberOfW', 'score']
 
     for (const [id, defaultValue] of [
         ["#size-field", size],
@@ -596,7 +621,8 @@ function renderFilterLegend(filterBy) {
             .attr('id', i)
             .style("font-weight", "normal")
             .on("click", (d) => {
-                filterBy.splice(Number(d.target.id), 1)
+                const filterIndex = filterBy.indexOf(filter)
+                filterBy.splice(filterIndex, 1)
                 d.target.remove();
             })
             .text(`(${filter.property} ${filter.operator} ${filter.target})`);
@@ -744,7 +770,14 @@ function addSubstitutionData(geneData, sequenceData, mutationData){
         const check1 = len === 0
         if(check1){
             console.log("Not hits",hits)
-        }else{(gene.mutations = hits);}
+        }else{
+            gene.mutations = hits;
+            let score = 0
+            for (const trp of gene.mutations ?? []){
+                score += findBestMutation(trp.scores).score
+            }
+            gene.score = score
+        }
     }
 }
 function findBestMutation(scores){
@@ -754,6 +787,21 @@ function findBestMutation(scores){
       }  
     }
 }
+function focusOnGenome(){ //AI added
+    const genomeMap = document.querySelector(".genome-map");
+    if (!genomeMap) {
+        throw new Error("The genome map is not available.");
+    }
+
+    if (document.fullscreenElement === genomeMap) {
+        return document.exitFullscreen();
+    }
+
+    if (!document.fullscreenEnabled || typeof genomeMap.requestFullscreen !== "function") {
+        throw new Error("Fullscreen is not supported by this browser.");
+    }
+    return genomeMap.requestFullscreen();
+}
 // ///-----------TESTING CENTER---------////////
 // // import models in console
 // const geneData = await d3.csv('geneData.csv')
@@ -761,4 +809,27 @@ function findBestMutation(scores){
 // const geneCategories = await d3.csv('geneCategories.csv')
 // const proteinCodes = await d3.json('Syn3A.json')
 // const mutationData = await d3.json('mutationData.json')
-//
+function debugGene(boundry , color){
+    const geneArc = d3.arc()
+            .innerRadius(60)
+            .outerRadius(100)
+            .startAngle(geneCoordinatesToAngle(boundry-100))
+            .endAngle(geneCoordinatesToAngle(boundry+100));
+    d3.select('.genome-content')
+        .append('path')
+        .attr('class', 'boundry')
+        .attr('d', geneArc())
+        .attr('fill', color)
+}
+function drawSegmentBoundries(segment,cut_vector,color){
+for (i in segment){
+    if (cut_vector[i]){ 
+        debugGene(segment[i],color)
+    }
+}
+}
+const segment_2 = [ 68607, 72965,75655,76843,78305,83359,84471,88303,96558,97644,100057,103252,104968,108798,118308]
+let vector = [1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1]
+const pink = '#ff00aa'
+const green = '#00ff00'
+drawSegmentBoundries(segment_2,vector,pink)
