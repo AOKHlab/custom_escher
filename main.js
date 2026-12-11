@@ -387,7 +387,7 @@ function displayGeneInfo(geneInfo) {
         .attr("class", "gene-info-content")
         .text(`Essentiality: ${geneInfo.essentiality}`);
 }
-function displayBranchInfo(categoryName, geneCount, Wcount) {
+function displayBranchInfo(categoryName, geneCount, Wcount, Scount) {
     d3.select('#gene_info').selectAll(".gene-info-content").remove();
     const geneInfoContainer = d3.select("#gene_info");
     geneInfoContainer.append("h2")
@@ -399,6 +399,9 @@ function displayBranchInfo(categoryName, geneCount, Wcount) {
     geneInfoContainer.append("h3")
         .attr("class", "gene-info-content")
         .text(`Total W: ${Wcount}`);
+    geneInfoContainer.append("h3")
+        .attr("class", "gene-info-content")
+        .text(`Total gene score: ${Scount}`);
 }
 //                  ###Genome map###
 function createGenomeMap(segments) {
@@ -531,6 +534,7 @@ function drawBranch(category) {
         .raise();
     d3.select('.genome-content').selectAll('path.gene').remove()
     let Wcount = 0;
+    let Scount = 0;
     let geneCount = 0;
     for (const leaf of category.leaves()) {
         if (leaf.data.type === "gene") {
@@ -542,9 +546,10 @@ function drawBranch(category) {
             drawGene(geneArc, leafColoring(leaf, shading), leaf.data.geneInfo);
             geneCount++;
             Wcount += parseInt(leaf.data.geneInfo.numberOfW);
+            Scount += parseInt(leaf.data.geneInfo?.score ?? 0)
         }
     }
-    displayBranchInfo(category.data.name, geneCount, Wcount);
+    displayBranchInfo(category.data.name, geneCount, Wcount, Scount);
 }
 function ticks(step) {
     const k = 2 * Math.PI / 543379;
