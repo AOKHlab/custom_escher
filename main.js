@@ -12,7 +12,7 @@ const filterBy =
         //{ property: 'numberOfW', operator: '>', target: 0 }
     ]
 let size = 'proteomics' //What parameter determines the size of polygons
-let shading = 'numberOfW' //What parameter determines the shading of polygons
+let shading = 'score' //What parameter determines the shading of polygons
 const random_seed = 42;
 const colors = {
     'SW.1': d3.lch(57.96, 80.01, 136.29), // green #2ca02c 122-140
@@ -22,8 +22,8 @@ const colors = {
 };
 Promise.all([d3.csv('categories.csv'), d3.csv("geneData.csv"), d3.csv('geneCategories.csv'), d3.csv('segments.csv'),d3.json('mutationData.json'),d3.json('syn3A.json')]).then(([categories, geneData, geneCategories, segments, mutationData, proteinCodes]) => {
     //          #####Main Code######
-    setSlope(geneData, shading);
     addSubstitutionData(geneData,proteinCodes,mutationData)
+    setSlope(geneData, shading);
     const rootNode = createTree(geneData, geneCategories, categories, size)
     console.log(rootNode)
     drawVoronoiTree(rootNode, filterBy, shading);
@@ -150,7 +150,7 @@ function drawVoronoiTree(rootNode, filterBy = null, shading) {
         }
     }
     rootNode.sum(weightAccessor)
-    drawHistogram(rootNode.leaves().map(d => d.data.geneInfo),"numberOfW");
+    drawHistogram(rootNode.leaves().map(d => d.data.geneInfo),shading);
     addColorLeafs(rootNode);
     const voronoiTreemap = d3.voronoiTreemap().clip([
         [0, 0],
@@ -176,8 +176,30 @@ function weightAccessor(d) {
 }
 function leafColoring(leaf, shading) {
     const hue = leaf.parent.data.color.h;
-    const lightness = leaf.parent.data.color.l - (Number(leaf.data.geneInfo?.[shading] ?? 0) * m); // adjust lightness based on number of W's
-    const chroma = leaf.parent.data.color.c //+ (parseInt(leaf.data.geneInfo.numberOfW) * 2)
+    const chroma = leaf.parent.data.color.c; //+ (parseInt(leaf.data.geneInfo.numberOfW) * 2)
+    let lightness;
+    switch (leaf.data.geneInfo?.[shading]) {
+        case "Essential":
+            lightness = leaf.parent.data.color.l;
+            break;
+        case "Possibly essential":
+            lightness = leaf.parent.data.color.l - 10;
+            break;
+        case "Quasi essential":
+            lightness = leaf.parent.data.color.l -20;
+            break;
+        case "Possibly non essential":
+            lightness = leaf.parent.data.color.l - 30;
+            break;
+        case "Non essential":
+            lightness = leaf.parent.data.color.l - 40;
+            break;
+        case "Not a Mycoplasma gene":
+            lightness = leaf.parent.data.color.l - 50;
+            break;
+        default:
+            lightness = leaf.parent.data.color.l - (Number(leaf.data.geneInfo?.[shading] ?? 0) * m); // adjust lightness based on number of W's
+    }
     const color = d3.lch(lightness, chroma, hue);
     return color;
 }
@@ -559,22 +581,29 @@ function ticks(step) {
 }
 //                  ###Input handeling###
 function listOptions() {
-    const options = ['length', 'proteomics', 'numberOfW', 'score']
+    const sizeOptions = ['length', 'proteomics', 'numberOfW', 'score'];
+    d3.select("#size-field")
+        .selectAll("option")
+        .data(sizeOptions)
+        .join("option")
+        .attr("value", d => d)
+        .text(d => d)
+        .property("selected", d => d === size);
 
-    for (const [id, defaultValue] of [
-        ["#size-field", size],
-        ["#shading-field", shading]
-    ]) {
-        const select = d3.select(id);
-
-        select.selectAll("option")
-            .data(options)
-            .join("option")
-            .attr("value", d => d)
-            .text(d => d);
-
-        select.property("value", defaultValue);
-    }
+    const shadingOptions = [
+        { value: 'length', label: 'length' },
+        { value: 'proteomics', label: 'proteomics' },
+        { value: 'numberOfW', label: 'numberOfW' },
+        { value: 'score', label: 'score' },
+        { value: 'essentiality', label: 'Essentiality' }
+    ];
+    d3.select("#shading-field")
+        .selectAll("option")
+        .data(shadingOptions)
+        .join("option")
+        .attr("value", d => d.value)
+        .text(d => d.label)
+        .property("selected", d => d.value === shading);
 }
 function populateFilterOptions(geneData) {
     const properties = geneData.columns;
@@ -594,6 +623,7 @@ function populateFilterOptions(geneData) {
 
 }
 function setSlope(geneData, shading) {
+    if (shading === 'essentiality') return;
     const values = geneData
         .map(gene => gene[shading])
         .map(Number)
@@ -633,7 +663,7 @@ function renderFilterLegend(filterBy) {
             .text(`(${filter.property} ${filter.operator} ${filter.target})`);
     }
 }
-function drawHistogram(data, field) {
+function drawHistogram(data, field) { //AI need to check and clean up
     if (!Array.isArray(data)) {
         throw new TypeError("Histogram data must be an array.");
     }
@@ -649,10 +679,11 @@ function drawHistogram(data, field) {
     });
     const maxValue = d3.max(values, (d) => Number(d[field]));
     const binEnd = Math.floor(maxValue ?? 0) + 1;
+    const maxBins = 30;
     const bins = d3.bin()
         .value((d) => Number(d[field]))
         .domain([0, binEnd])
-        .thresholds(d3.range(1, binEnd))
+        .thresholds(maxBins)
         (values);
 
     const width = 640;
@@ -710,7 +741,7 @@ function drawHistogram(data, field) {
 
     svg.append("g")
         .attr("transform", `translate(0,${height - marginBottom})`)
-        .call(d3.axisBottom(x).tickValues(d3.range(binEnd)))
+        .call(d3.axisBottom(x).tickValues(bins.map(d => (d.x0 + d.x1) / 2)))
         .call((g) => g.append("text")
             .attr("x", width - marginRight)
             .attr("y", marginBottom - 10)
