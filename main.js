@@ -36,7 +36,25 @@ Promise.all([d3.csv('categories.csv'), d3.csv("geneData.csv"), d3.csv('geneCateg
             operator: d3.select("#operator").property("value"),
             target: d3.select("#target").property("value")
         }
+        if (filter.property === "coordinates"){
+            const coordinates = filter.target.split('..')
+            const start = coordinates[0]
+            const end = coordinates [1]
+            const start_f = {
+                property: 'start',
+                operator: '>=',
+                target: start
+            }
+            const end_f = {
+                property: 'end',
+                operator: '<=',
+                target: end
+            }
+            filterBy.push(start_f)
+            filterBy.push(end_f)
+        }else{
         filterBy.push(filter)
+    }
         const legendContainer = d3.select('#legend-head')
         legendContainer.append('p')
             .attr("class", "legend-subtitle")
